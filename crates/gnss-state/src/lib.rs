@@ -26,9 +26,10 @@
 //! - satellites used;
 //! - assembled GSV satellites and per-group completeness.
 //!
-//! Facts are updated from NMEA GGA, RMC, GLL, GNS, GSA, VTG, ZDA, PUBX,00,
-//! PUBX,04, and GSV, and from UBX NAV-PVT, HNR-PVT, NAV-POSLLH, NAV-VELNED,
-//! NAV-DOP, NAV-TIMEGPS, and NAV-TIMEUTC. Other messages are ignored.
+//! Facts are updated from NMEA GGA, RMC, GLL, GNS, GSA, VTG, ZDA, GST, GBS,
+//! PUBX,00, PUBX,04, and GSV, and from UBX NAV-PVT, HNR-PVT, NAV-POSLLH,
+//! NAV-VELNED, NAV-DOP, NAV-TIMEGPS, and NAV-TIMEUTC. Other messages are
+//! ignored. GST and GBS contribute accuracy (and time of day) only.
 //!
 //! # Merge, freshness, and precedence
 //!

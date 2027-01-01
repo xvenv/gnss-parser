@@ -68,9 +68,10 @@ The repository layout is:
 - Merges selected NMEA and UBX facts into time, time-of-day, position,
   altitude, velocity, DOP, accuracy, fix mode, satellites-used, and assembled
   GSV satellite lists.
-- Supports GGA, RMC, GLL, GNS, GSA, VTG, ZDA, PUBX,00, PUBX,04, GSV, NAV-PVT,
-  HNR-PVT, NAV-POSLLH, NAV-VELNED, NAV-DOP, NAV-TIMEGPS, and NAV-TIMEUTC as
-  state sources.
+- Supports GGA, RMC, GLL, GNS, GSA, VTG, ZDA, GST, GBS, PUBX,00, PUBX,04, GSV,
+  NAV-PVT, HNR-PVT, NAV-POSLLH, NAV-VELNED, NAV-DOP, NAV-TIMEGPS, and
+  NAV-TIMEUTC as state sources. GST and GBS contribute accuracy and time of
+  day only.
 - Explicit policy: configurable source precedence (default UBX over NMEA),
   freshness by normalized protocol instant and caller tick, per-field merge
   and staleness for grouped facts, and `NoFix`/`TimeOnly` gating of solution

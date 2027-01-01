@@ -3,7 +3,7 @@
 use core::cmp::Ordering;
 
 use gnss_parser::nmea::{
-    FixQuality, FixStatus, Gga, Gll, Gns, Gsa, ModeIndicator, NmeaMessage, PubxMessage,
+    FixQuality, FixStatus, Gbs, Gga, Gll, Gns, Gsa, Gst, ModeIndicator, NmeaMessage, PubxMessage,
     PubxNavStatus, PubxPosition, PubxTime, Rmc, Vtg, Zda,
 };
 use gnss_parser::ubx::{
@@ -263,6 +263,8 @@ impl Aggregator {
             NmeaMessage::Gsa(gsa) => self.apply_gsa(gsa, observed_at),
             NmeaMessage::Vtg(vtg) => self.apply_vtg(vtg, observed_at),
             NmeaMessage::Zda(zda) => self.apply_zda(zda, observed_at),
+            NmeaMessage::Gst(gst) => self.apply_gst(gst, observed_at),
+            NmeaMessage::Gbs(gbs) => self.apply_gbs(gbs, observed_at),
             NmeaMessage::Gsv(gsv) => {
                 let max_groups = self.config.max_gsv_groups();
                 let stale_after = self.config.stale_after_ticks();
@@ -602,6 +604,48 @@ impl Aggregator {
                 hdop: finite_non_negative(gsa.hdop),
                 vdop: finite_non_negative(gsa.vdop),
                 ..Dop::default()
+            },
+        );
+    }
+
+    fn apply_gst(&mut self, gst: &Gst<'_>, observed_at: u64) {
+        let provenance = provenance(Origin::NmeaGst, observed_at, None);
+        if let Some(time) = gst.time {
+            self.accept_time_of_day(provenance, time);
+        }
+        // Prefer the error-ellipse semi-major axis, falling back to the larger
+        // latitude/longitude 1-sigma error when that field is empty.
+        let horizontal_m = finite_non_negative(gst.semi_major_stddev_m).or_else(|| {
+            max_finite_non_negative(
+                finite_non_negative(gst.latitude_error_stddev_m),
+                finite_non_negative(gst.longitude_error_stddev_m),
+            )
+        });
+        self.accept_accuracy(
+            provenance,
+            Accuracy {
+                horizontal_m,
+                vertical_m: finite_non_negative(gst.altitude_error_stddev_m),
+            },
+        );
+    }
+
+    fn apply_gbs(&mut self, gbs: &Gbs<'_>, observed_at: u64) {
+        let provenance = provenance(Origin::NmeaGbs, observed_at, None);
+        if let Some(time) = gbs.time {
+            self.accept_time_of_day(provenance, time);
+        }
+        self.accept_accuracy(
+            provenance,
+            Accuracy {
+                // GBS reports expected latitude/longitude errors separately;
+                // the larger 1-sigma component is the conservative horizontal
+                // bound.
+                horizontal_m: max_finite_non_negative(
+                    finite_non_negative(gbs.expected_latitude_error_m),
+                    finite_non_negative(gbs.expected_longitude_error_m),
+                ),
+                vertical_m: finite_non_negative(gbs.expected_altitude_error_m),
             },
         );
     }
@@ -1253,6 +1297,15 @@ fn finite_non_negative(value: Option<f64>) -> Option<f64> {
 
 fn finite_course(value: Option<f64>) -> Option<f64> {
     value.filter(|value| value.is_finite() && (0.0..=360.0).contains(value))
+}
+
+/// Returns the larger of two optional finite non-negative values.
+fn max_finite_non_negative(first: Option<f64>, second: Option<f64>) -> Option<f64> {
+    match (first, second) {
+        (Some(first), Some(second)) => Some(if first >= second { first } else { second }),
+        (Some(value), None) | (None, Some(value)) => Some(value),
+        (None, None) => None,
+    }
 }
 
 fn mm_to_m(value: i32) -> f64 {

@@ -35,6 +35,10 @@ pub enum Origin {
     NmeaVtg,
     /// NMEA ZDA time and date.
     NmeaZda,
+    /// NMEA GST GNSS pseudorange noise statistics.
+    NmeaGst,
+    /// NMEA GBS GNSS satellite fault detection.
+    NmeaGbs,
     /// u-blox proprietary PUBX,00 position solution.
     NmeaPubxPosition,
     /// u-blox proprietary PUBX,04 time and clock information.
@@ -67,6 +71,8 @@ impl Origin {
             | Self::NmeaGsa
             | Self::NmeaVtg
             | Self::NmeaZda
+            | Self::NmeaGst
+            | Self::NmeaGbs
             | Self::NmeaPubxPosition
             | Self::NmeaPubxTime => Source::Nmea,
             Self::UbxNavPvt

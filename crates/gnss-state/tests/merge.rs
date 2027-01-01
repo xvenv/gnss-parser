@@ -659,6 +659,64 @@ fn public_provenance_uses_arrival_order_for_same_source_ties() -> TestResult {
 }
 
 #[test]
+fn nmea_gst_and_gbs_supply_accuracy_without_other_solution_facts() -> TestResult {
+    let mut state = Aggregator::default();
+    let gst = "GPGST,182141.000,15.5,15.3,7.2,21.8,0.9,0.5,0.8";
+    update_nmea(&mut state, gst, 1)?;
+    let snapshot = state.snapshot(1);
+    let accuracy = snapshot.accuracy.ok_or("expected GST accuracy")?;
+    assert_eq!(accuracy.provenance.origin, Origin::NmeaGst);
+    assert_eq!(accuracy.provenance.observed_at, 1);
+    assert!(near(accuracy.value.horizontal_m.unwrap_or(0.0), 15.3));
+    assert!(near(accuracy.value.vertical_m.unwrap_or(0.0), 0.8));
+    let time_of_day = snapshot.time_of_day.ok_or("expected GST time of day")?;
+    assert_eq!(
+        (
+            time_of_day.value.hour(),
+            time_of_day.value.minute(),
+            time_of_day.value.second()
+        ),
+        (18, 21, 41)
+    );
+    assert!(snapshot.position.is_none());
+    assert!(snapshot.altitude.is_none());
+    assert!(snapshot.fix_mode.is_none());
+
+    let gbs = "GPGBS,015509.00,1.5,2.5,3.5,12,0.1,4.5,0.5";
+    update_nmea(&mut state, gbs, 2)?;
+    let snapshot = state.snapshot(2);
+    let accuracy = snapshot.accuracy.ok_or("expected GBS accuracy")?;
+    assert_eq!(accuracy.provenance.origin, Origin::NmeaGbs);
+    assert_eq!(accuracy.provenance.observed_at, 2);
+    assert!(near(accuracy.value.horizontal_m.unwrap_or(0.0), 2.5));
+    assert!(near(accuracy.value.vertical_m.unwrap_or(0.0), 3.5));
+    let time_of_day = snapshot.time_of_day.ok_or("expected GBS time of day")?;
+    assert_eq!(
+        (
+            time_of_day.value.hour(),
+            time_of_day.value.minute(),
+            time_of_day.value.second()
+        ),
+        (1, 55, 9)
+    );
+    assert!(snapshot.position.is_none());
+    assert!(snapshot.fix_mode.is_none());
+
+    // When the GST semi-major axis is empty, horizontal accuracy falls back
+    // to the larger latitude/longitude 1-sigma error.
+    let mut fallback = Aggregator::default();
+    let gst_fallback = "GPGST,182141.000,15.5,,7.2,21.8,0.9,0.5,0.8";
+    update_nmea(&mut fallback, gst_fallback, 1)?;
+    let accuracy = fallback
+        .snapshot(1)
+        .accuracy
+        .ok_or("expected fallback accuracy")?;
+    assert!(near(accuracy.value.horizontal_m.unwrap_or(0.0), 0.9));
+    assert!(near(accuracy.value.vertical_m.unwrap_or(0.0), 0.8));
+    Ok(())
+}
+
+#[test]
 fn fix_mode_maps_pubx_and_ubx_fix_types() -> TestResult {
     let pubx_cases: [(&str, FixMode); 8] = [
         ("NF", FixMode::NoFix),
