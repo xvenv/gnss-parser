@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/gnss-parser", "crates/gnss-state"]
+exclude = ["fuzz", "benchmarks"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Inherited by every member. A member may tighten a lint for itself but must not
+# weaken one here without an accepted design decision.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unused_qualifications = "deny"
+non_ascii_idents = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"

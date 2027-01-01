@@ -1,0 +1,79 @@
+[package]
+name = "gnss-parser-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+gnss-parser = { path = "../crates/gnss-parser" }
+
+[[bin]]
+name = "checksum"
+path = "fuzz_targets/checksum.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nmea_frame"
+path = "fuzz_targets/nmea_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nmea_decode"
+path = "fuzz_targets/nmea_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ubx_frame"
+path = "fuzz_targets/ubx_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ubx_decode"
+path = "fuzz_targets/ubx_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rtcm_frame"
+path = "fuzz_targets/rtcm_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rtcm_decode"
+path = "fuzz_targets/rtcm_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pubx_decode"
+path = "fuzz_targets/pubx_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stream"
+path = "fuzz_targets/stream.rs"
+test = false
+doc = false
+bench = false
+
+# The fuzz crate is intentionally detached from the product workspace so that
+# its toolchain requirements and dependencies never leak into the build.
+[workspace]
