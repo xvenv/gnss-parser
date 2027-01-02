@@ -24,12 +24,14 @@
 //! - horizontal and vertical accuracy;
 //! - normalized fix mode;
 //! - satellites used;
-//! - assembled GSV satellites and per-group completeness.
+//! - assembled GSV satellites and per-group completeness;
+//! - the latest UBX NAV-SAT satellite frame.
 //!
 //! Facts are updated from NMEA GGA, RMC, GLL, GNS, GSA, VTG, ZDA, GST, GBS,
 //! PUBX,00, PUBX,04, and GSV, and from UBX NAV-PVT, HNR-PVT, NAV-POSLLH,
-//! NAV-VELNED, NAV-DOP, NAV-TIMEGPS, and NAV-TIMEUTC. Other messages are
-//! ignored. GST and GBS contribute accuracy (and time of day) only.
+//! NAV-VELNED, NAV-DOP, NAV-TIMEGPS, NAV-TIMEUTC, and NAV-SAT. Other messages
+//! are ignored. GST and GBS contribute accuracy (and time of day) only. NAV-SAT
+//! is stored separately from GSV and replaces the previous frame wholesale.
 //!
 //! # Merge, freshness, and precedence
 //!
@@ -106,14 +108,17 @@ mod aggregate;
 mod config;
 mod gsv;
 mod model;
+mod nav_sat;
 mod time;
 
 pub use aggregate::{Aggregator, StateSnapshot};
 pub use config::{
-    ConfigError, DEFAULT_LEAP_SECONDS, DEFAULT_MAX_GSV_GROUPS, Precedence, StateConfig,
+    ConfigError, DEFAULT_LEAP_SECONDS, DEFAULT_MAX_GSV_GROUPS, DEFAULT_MAX_NAV_SAT_ENTRIES,
+    Precedence, StateConfig,
 };
 pub use gsv::{GsvGroup, GsvSnapshot, Satellite};
 pub use model::{
     Accuracy, Altitude, Dop, Fact, FixMode, Origin, Position, Provenance, Source, Velocity,
 };
+pub use nav_sat::{NavSatSatellite, NavSatSnapshot};
 pub use time::{NormalizedTime, TimeError};

@@ -16,6 +16,13 @@ pub const DEFAULT_LEAP_SECONDS: u8 = 18;
 /// Default maximum number of distinct GSV talker/signal groups kept.
 pub const DEFAULT_MAX_GSV_GROUPS: usize = 64;
 
+/// Default maximum number of satellites retained from a UBX NAV-SAT frame.
+///
+/// A NAV-SAT frame carries at most 255 satellites (`num_svs` is a `u8`); the
+/// ceiling is a defensive bound. A frame larger than the ceiling is ignored
+/// rather than truncated.
+pub const DEFAULT_MAX_NAV_SAT_ENTRIES: usize = 256;
+
 /// Which source wins when freshness cannot decide.
 ///
 /// Freshness comparison (protocol time and observation tick) is always applied
@@ -37,12 +44,15 @@ pub enum Precedence {
 pub enum ConfigError {
     /// `max_gsv_groups` must be at least one.
     MaxGsvGroupsZero,
+    /// `max_nav_sat_entries` must be at least one.
+    MaxNavSatEntriesZero,
 }
 
 impl fmt::Display for ConfigError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::MaxGsvGroupsZero => "max_gsv_groups must be at least 1",
+            Self::MaxNavSatEntriesZero => "max_nav_sat_entries must be at least 1",
         })
     }
 }
@@ -76,6 +86,7 @@ pub struct StateConfig {
     leap_seconds: u8,
     stale_after_ticks: Option<u64>,
     max_gsv_groups: usize,
+    max_nav_sat_entries: usize,
 }
 
 impl StateConfig {
@@ -87,6 +98,7 @@ impl StateConfig {
             leap_seconds: DEFAULT_LEAP_SECONDS,
             stale_after_ticks: None,
             max_gsv_groups: DEFAULT_MAX_GSV_GROUPS,
+            max_nav_sat_entries: DEFAULT_MAX_NAV_SAT_ENTRIES,
         }
     }
 
@@ -112,6 +124,12 @@ impl StateConfig {
     #[must_use]
     pub const fn max_gsv_groups(&self) -> usize {
         self.max_gsv_groups
+    }
+
+    /// Returns the maximum number of satellites retained from a NAV-SAT frame.
+    #[must_use]
+    pub const fn max_nav_sat_entries(&self) -> usize {
+        self.max_nav_sat_entries
     }
 
     /// Returns a copy with the given source precedence.
@@ -164,6 +182,25 @@ impl StateConfig {
         self.max_gsv_groups = value;
         Ok(self)
     }
+
+    /// Returns a copy with the given NAV-SAT entry ceiling.
+    ///
+    /// The ceiling bounds how many satellites are retained from a single UBX
+    /// NAV-SAT frame. Because the state layer keeps only the latest frame,
+    /// retained memory is one frame's worth; the ceiling is a defensive bound.
+    /// A frame whose satellite count exceeds the ceiling is ignored rather than
+    /// truncated, so a partial list is never presented as complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::MaxNavSatEntriesZero`] when `value` is zero.
+    pub const fn with_max_nav_sat_entries(mut self, value: usize) -> Result<Self, ConfigError> {
+        if value == 0 {
+            return Err(ConfigError::MaxNavSatEntriesZero);
+        }
+        self.max_nav_sat_entries = value;
+        Ok(self)
+    }
 }
 
 impl Default for StateConfig {
@@ -183,6 +220,7 @@ mod tests {
         assert_eq!(config.leap_seconds(), 18);
         assert_eq!(config.stale_after_ticks(), None);
         assert_eq!(config.max_gsv_groups(), 64);
+        assert_eq!(config.max_nav_sat_entries(), 256);
     }
 
     #[test]
@@ -195,6 +233,20 @@ mod tests {
             StateConfig::default()
                 .with_max_gsv_groups(1)
                 .map(|config| config.max_gsv_groups()),
+            Ok(1)
+        );
+    }
+
+    #[test]
+    fn zero_nav_sat_entry_limit_is_rejected() {
+        assert_eq!(
+            StateConfig::default().with_max_nav_sat_entries(0),
+            Err(ConfigError::MaxNavSatEntriesZero)
+        );
+        assert_eq!(
+            StateConfig::default()
+                .with_max_nav_sat_entries(1)
+                .map(|config| config.max_nav_sat_entries()),
             Ok(1)
         );
     }

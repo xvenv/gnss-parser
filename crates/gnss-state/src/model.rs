@@ -57,6 +57,8 @@ pub enum Origin {
     UbxNavTimegps,
     /// UBX NAV-TIMEUTC UTC time solution.
     UbxNavTimeutc,
+    /// UBX NAV-SAT satellite information.
+    UbxNavSat,
 }
 
 impl Origin {
@@ -81,7 +83,8 @@ impl Origin {
             | Self::UbxNavVelned
             | Self::UbxNavDop
             | Self::UbxNavTimegps
-            | Self::UbxNavTimeutc => Source::Ubx,
+            | Self::UbxNavTimeutc
+            | Self::UbxNavSat => Source::Ubx,
         }
     }
 }

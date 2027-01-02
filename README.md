@@ -66,12 +66,13 @@ The repository layout is:
 ### Aggregate state (`gnss-state`)
 
 - Merges selected NMEA and UBX facts into time, time-of-day, position,
-  altitude, velocity, DOP, accuracy, fix mode, satellites-used, and assembled
-  GSV satellite lists.
+  altitude, velocity, DOP, accuracy, fix mode, satellites-used, assembled GSV
+  satellite lists, and the latest UBX NAV-SAT satellite frame.
 - Supports GGA, RMC, GLL, GNS, GSA, VTG, ZDA, GST, GBS, PUBX,00, PUBX,04, GSV,
-  NAV-PVT, HNR-PVT, NAV-POSLLH, NAV-VELNED, NAV-DOP, NAV-TIMEGPS, and
-  NAV-TIMEUTC as state sources. GST and GBS contribute accuracy and time of
-  day only.
+  NAV-PVT, HNR-PVT, NAV-POSLLH, NAV-VELNED, NAV-DOP, NAV-TIMEGPS, NAV-TIMEUTC,
+  and NAV-SAT as state sources. GST and GBS contribute accuracy and time of day
+  only. NAV-SAT is stored separately from GSV and replaces the previous frame
+  wholesale.
 - Explicit policy: configurable source precedence (default UBX over NMEA),
   freshness by normalized protocol instant and caller tick, per-field merge
   and staleness for grouped facts, and `NoFix`/`TimeOnly` gating of solution
@@ -80,6 +81,8 @@ The repository layout is:
   seconds) rather than a wall clock or historical leap-second table.
 - Bounded multi-page GSV assembly grouped by talker and signal ID, with
   optional stale-page filtering and a configurable group limit.
+- Bounded UBX NAV-SAT storage keeping only the latest frame, with a configurable
+  entry ceiling and stale filtering.
 - RTCM messages and other NMEA/UBX messages are ignored by the state layer.
   Callers supply observation ticks explicitly; there is no clock or global
   state.

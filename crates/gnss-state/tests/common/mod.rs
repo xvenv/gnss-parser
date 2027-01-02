@@ -200,6 +200,42 @@ pub fn nav_timegps_payload(week: i16, i_tow_ms: u32, f_tow_ns: i32, valid: u8) -
     payload
 }
 
+/// UBX NAV-SAT payload with `count` satellite records.
+///
+/// Each 12-byte record is built from a fixed pattern so tests can assert the
+/// decoded fields: `gnss_id = index`, `sv_id = index + 1`, `cno = 40 + index`,
+/// `elevation = 30`, `azimuth = 100`, `pr_res_raw = 0`, and a `flags` word
+/// `0x0000_003A` with `qualityInd = 2` (bits 2..=0), `svUsed = 1` (bit 3), and
+/// `health = 3` (bits 5..=4).
+pub fn nav_sat_payload(count: u8) -> Vec<u8> {
+    let count_usize = usize::from(count);
+    // Each record is 12 bytes after an 8-byte header; count <= 255 keeps the
+    // total well within usize, so the checked arithmetic cannot overflow.
+    let total = 8usize
+        .checked_add(count_usize.checked_mul(12).unwrap_or(0))
+        .unwrap_or(0);
+    let mut payload = vec![0u8; total];
+    put_u32(&mut payload, 0, 6_000);
+    put_u8(&mut payload, 4, 1);
+    put_u8(&mut payload, 5, count);
+    for index in 0..count_usize {
+        let base = 8usize
+            .checked_add(index.checked_mul(12).unwrap_or(0))
+            .unwrap_or(0);
+        let gnss_id = u8::try_from(index).unwrap_or(0);
+        let sv_id = u8::try_from(index.saturating_add(1)).unwrap_or(0);
+        let cno = 40u8.saturating_add(gnss_id);
+        put_u8(&mut payload, base, gnss_id);
+        put_u8(&mut payload, base.saturating_add(1), sv_id);
+        put_u8(&mut payload, base.saturating_add(2), cno);
+        put_i8(&mut payload, base.saturating_add(3), 30);
+        put_i16(&mut payload, base.saturating_add(4), 100);
+        put_i16(&mut payload, base.saturating_add(6), 0);
+        put_u32(&mut payload, base.saturating_add(8), 0x0000_003A);
+    }
+    payload
+}
+
 /// UBX NAV-TIMEUTC payload.
 // The UBX UTC fields are all public payload fields; listing them at the call
 // site keeps each test vector explicit.

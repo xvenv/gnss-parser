@@ -7,7 +7,8 @@ use gnss_parser::nmea::{
     PubxNavStatus, PubxPosition, PubxTime, Rmc, Vtg, Zda,
 };
 use gnss_parser::ubx::{
-    HnrPvt, NavDop, NavPosllh, NavPvt, NavTimegps, NavTimeutc, NavVelned, UbxFixType, UbxMessage,
+    HnrPvt, NavDop, NavPosllh, NavPvt, NavSat, NavTimegps, NavTimeutc, NavVelned, UbxFixType,
+    UbxMessage,
 };
 use gnss_parser::{Latitude, Longitude, Message, UtcDate, UtcTime};
 
@@ -16,6 +17,7 @@ use crate::gsv::{GsvAssembler, GsvSnapshot, is_fresh};
 use crate::model::{
     Accuracy, Altitude, Dop, Fact, FixMode, Origin, Position, Provenance, Source, Velocity,
 };
+use crate::nav_sat::{NavSatSnapshot, NavSatStore, satellites_from_frame};
 use crate::time::{
     NANOS_PER_SECOND, NormalizedTime, SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE,
 };
@@ -58,6 +60,8 @@ pub struct StateSnapshot {
     pub satellites_used: Option<Fact<u8>>,
     /// Assembled multi-page GSV satellite list, when at least one page is fresh.
     pub gsv: Option<GsvSnapshot>,
+    /// Latest accepted UBX NAV-SAT satellite frame, when one is fresh.
+    pub nav_sat: Option<NavSatSnapshot>,
 }
 
 /// Aggregates decoded NMEA and UBX messages into a current state view.
@@ -119,6 +123,7 @@ pub struct Aggregator {
     fix_mode: Option<Fact<FixMode>>,
     satellites_used: Option<Fact<u8>>,
     gsv: GsvAssembler,
+    nav_sat: NavSatStore,
     next_sequence: u64,
 }
 
@@ -175,6 +180,7 @@ impl Aggregator {
             fix_mode: None,
             satellites_used: None,
             gsv: GsvAssembler::new(),
+            nav_sat: NavSatStore::new(),
             next_sequence: 0,
         }
     }
@@ -197,6 +203,7 @@ impl Aggregator {
         self.fix_mode = None;
         self.satellites_used = None;
         self.gsv.clear();
+        self.nav_sat.clear();
     }
 
     /// Applies one decoded message observed at the caller-supplied tick.
@@ -251,6 +258,7 @@ impl Aggregator {
             fix_mode: fresh_fact(&self.fix_mode, now, limit),
             satellites_used: fresh_fact(&self.satellites_used, now, limit),
             gsv: self.gsv.snapshot(now, limit),
+            nav_sat: self.nav_sat.snapshot(now, limit),
         }
     }
 
@@ -289,6 +297,7 @@ impl Aggregator {
             UbxMessage::NavDop(dop) => self.apply_nav_dop(dop, observed_at),
             UbxMessage::NavTimegps(time) => self.apply_nav_timegps(time, observed_at),
             UbxMessage::NavTimeutc(time) => self.apply_nav_timeutc(time, observed_at),
+            UbxMessage::NavSat(sat) => self.apply_nav_sat(sat, observed_at),
             _ => {}
         }
     }
@@ -1002,6 +1011,18 @@ impl Aggregator {
         if let Some(value) = normalized {
             self.accept_time(provenance, value);
         }
+    }
+
+    fn apply_nav_sat(&mut self, sat: &NavSat<'_>, observed_at: u64) {
+        let max_entries = self.config.max_nav_sat_entries();
+        // A frame larger than the ceiling is ignored rather than truncated.
+        let Some(satellites) = satellites_from_frame(sat, max_entries) else {
+            return;
+        };
+        let precedence = self.config.precedence();
+        let rank = source_rank(Source::Ubx, precedence);
+        self.nav_sat
+            .update(satellites, observed_at, rank, max_entries);
     }
 }
 
